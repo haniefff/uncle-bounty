@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uncle Bounty — Paman Aneh Pemburu Bounty 🦃</title>
+<style>
+  :root { --gravy:#5b3a1a; --turkey:#c05621; --cream:#fff7e6; --gold:#e9a319; --green:#2f6b3a; --red:#a83232; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--cream); color:#2b1d0e; }
+  header { background:linear-gradient(135deg,#7b3f00,#c05621); color:#fff; padding:28px 18px; text-align:center; }
+  header h1 { margin:0; font-size:clamp(26px,6vw,44px); }
+  header p { margin:8px 0 0; opacity:.95; }
+  .badge { display:inline-block; background:var(--gold); color:#3a2503; font-weight:700; border-radius:999px; padding:4px 12px; margin-top:12px; font-size:13px; }
+  main { max-width:860px; margin:0 auto; padding:18px; }
+  .card { background:#fff; border:2px solid #ead9b8; border-radius:16px; padding:16px; margin-bottom:16px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  h2 { margin:0 0 8px; color:var(--gravy); }
+  .top { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+  .legs { font-size:26px; letter-spacing:2px; }
+  .verdict { font-weight:800; padding:3px 10px; border-radius:999px; color:#fff; font-size:13px; }
+  .RECOMMENDED { background:var(--green); } .MAYBE { background:var(--gold); color:#3a2503; }
+  .SKIP { background:#888; } .REJECTED_2USD { background:var(--red); }
+  .uncle { font-style:italic; color:#5b3a1a; }
+  .muted { color:#7a6a55; font-size:13px; }
+  button { background:var(--turkey); color:#fff; border:0; border-radius:10px; padding:10px 16px; font-weight:700; cursor:pointer; }
+  button:hover { filter:brightness(1.1); }
+  input { padding:10px; border-radius:10px; border:2px solid #ead9b8; font-size:15px; }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  form input[type=text] { flex:2; min-width:180px; }
+  form input[type=number] { flex:1; min-width:110px; }
+  .rejected { opacity:.75; }
+  .rejected li { text-decoration: line-through; }
+  footer { text-align:center; color:#7a6a55; font-size:13px; padding:20px; }
+  #status { font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🦃 Uncle Bounty</h1>
+  <p>Paman Aneh Pemburu Bounty — dia makan kalkun, kamu yang dapat duitnya.</p>
+  <span class="badge" id="mode">…</span>
+  <span class="badge" id="source">…</span>
+</header>
+<main>
+  <div class="card">
+    <h2>🍗 Pilihan Paman hari ini</h2>
+    <p class="muted" id="status">Paman lagi bangun dari sofa…</p>
+    <div id="top"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔍 Nilai bounty sendiri</h2>
+    <form id="scoreForm">
+      <input type="text" id="title" placeholder="Judul bounty, mis. Roast Your Fridge" required>
+      <input type="number" id="prize" placeholder="Hadiah total ($)" step="0.01" min="0" required>
+      <button type="submit">Tanya Paman</button>
+    </form>
+    <div id="scoreResult" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h2>🏆 Semua bounty, diurutkan Paman</h2>
+    <div id="list"></div>
+  </div>
+
+  <div class="card rejected">
+    <h2>🚫 Ditolak Paman — hadiah $2 atau kurang</h2>
+    <p class="muted">Aturan keras: bounty total $2.00 ke bawah TIDAK PERNAH direkomendasikan. Bukan prioritas rendah — ditolak.</p>
+    <ul id="rejected"></ul>
+  </div>
+</main>
+<footer>
+  Uncle Bounty · Hacksgiving 2026 · jalan di Fly.io Sprite, pakai Sprites connectors (OpenRouter · make.fun Custom API)<br>
+  Paman tidak pernah menyimpan kunci apa pun. Kunci tinggal di connector, bukan di Sprite.
+</footer>
+<script>
+async function j(u, o) { const r = await fetch(u, o); return r.json(); }
+function card(b) {
+  return `<div class="top"><span class="legs">${b.turkey_display}</span>
+    <div><span class="verdict ${b.verdict}">${b.verdict.replace('_',' ')}</span>
+    <strong> ${b.title}</strong><br>
+    <span class="muted">$${b.prize_usd.toFixed(2)} total · skor ${b.score}/100 · aneh ${b.weirdness}/5 · usaha ${b.effort_1_to_5}/5${b.days_left!=null?` · tutup ${b.days_left} hari lagi`:''}</span><br>
+    <span class="uncle">“${b.uncle_says}”</span></div></div>`;
+}
+async function load() {
+  const h = await j('/api/health');
+  document.getElementById('mode').textContent = h.mode === 'sprite' ? '● jalan di Sprite' : '● mode lokal (bukan Sprite)';
+  const hunt = await j('/api/hunt');
+  document.getElementById('source').textContent = 'sumber: ' + hunt.source;
+  document.getElementById('status').textContent =
+    `${hunt.counts.total} bounty dicek · ${hunt.counts.recommended_or_maybe} layak · ${hunt.counts.rejected_2usd} ditolak Paman karena $2.`;
+  const top = hunt.top_pick;
+  document.getElementById('top').innerHTML = top ? card(top) : '<p>Paman tidak menemukan bounty yang layak. Coba lagi nanti.</p>';
+  document.getElementById('list').innerHTML = hunt.recommended.map(card).join('<hr>') || '<p>Kosong.</p>';
+  document.getElementById('rejected').innerHTML = hunt.rejected_2usd.map(b =>
+    `<li><strong>${b.title}</strong> — $${b.prize_usd.toFixed(2)} · <span class="uncle">“${b.uncle_says}”</span></li>`).join('') || '<li>Tidak ada. Paman senang.</li>';
+}
+document.getElementById('scoreForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = document.getElementById('title').value;
+  const prize = parseFloat(document.getElementById('prize').value);
+  const r = await j('/api/score', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({title, prize_total_usd: prize})});
+  document.getElementById('scoreResult').innerHTML = card(r) +
+    (r.llm_used && r.llm_comment ? `<p class="uncle">Otak Paman (OpenRouter): “${r.llm_comment}”</p>` : '');
+});
+load();
+</script>
+</body>
+</html>
